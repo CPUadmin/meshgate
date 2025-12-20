@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>MeshGate – Rooms UI</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+    body {
+      margin: 0;
+      background: #e2e2e2;
+      color: #222;
+    }
+
+    /* Левый сайдбар */
+    .sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 220px;
+      background: #edf0f7;
+      border-right: 2px solid #c0c5d0;
+      padding: 12px 10px;
+    }
+    .sidebar-title {
+      font-size: 22px;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 16px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid #c0c5d0;
+    }
+    .nest-card {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: #f5a24a;
+      border-radius: 4px;
+      margin-bottom: 12px;
+      padding: 8px;
+      border: 2px solid #b96b1f;
+      cursor: pointer;
+      transition: background 0.15s, box-shadow 0.15s;
+    }
+    .nest-card:hover {
+      box-shadow: 0 0 4px rgba(0,0,0,0.25);
+    }
+    .nest-card.active-room {
+      background: #ffbb66;
+    }
+    .nest-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .nest-name {
+      font-size: 18px;
+      font-weight: bold;
+    }
+    .nest-chip {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 10px;
+      color: #fff;
+    }
+    .nest-chip.active {
+      background: #3a9b3a;
+    }
+    .nest-chip.inactive {
+      background: #b01010;
+    }
+    .nest-footer-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      padding-top: 2px;
+    }
+    .nest-footer-row span {
+      opacity: 0.85;
+    }
+
+    /* Верхняя панель */
+    .topbar {
+      margin-left: 220px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      padding: 10px 20px;
+      background: #f6f6f6;
+      border-bottom: 2px solid #c0c5d0;
+    }
+    .top-tabs {
+      display: flex;
+      gap: 4px;
+      flex: 1;
+    }
+    .top-tab {
+      border: 1px solid #888;
+      background: #ffffff;
+      padding: 6px 16px;
+      text-align: center;
+      min-width: 110px;
+      cursor: pointer;
+      font-size: 14px;
+      border-radius: 3px;
+      transition: background 0.15s;
+    }
+    .top-tab:hover {
+      background: #ececec;
+    }
+    .top-tab.active-tab {
+      background: #d9e6ff;
+      border-color: #476fbe;
+      font-weight: bold;
+    }
+
+    /* Админ и logout */
+    .admin-block {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-right: 20px;
+    }
+    .admin-circle {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #257bd8;
+    }
+    .admin-label {
+      border: 1px solid #000;
+      padding: 4px 10px;
+      background: #fff;
+      font-weight: bold;
+      font-size: 14px;
+    }
+    .logout {
+      margin-left: 8px;
+      font-size: 14px;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    /* Главная зона */
+    .main {
+      margin-left: 220px;
+      padding: 16px 20px;
+    }
+
+    /* Окно комнаты */
+    .room-window {
+      margin: 0 auto;
+      width: 860px;
+      background: #c96b1a;
+      border: 3px solid #8a3a00;
+      border-radius: 4px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    }
+    .room-titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #c96b1a;
+      color: #000;
+      padding: 6px 8px;
+      border-bottom: 3px solid #8a3a00;
+    }
+    .room-title-left {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .room-title-text {
+      font-size: 20px;
+      font-weight: bold;
+    }
+    .room-status-chip {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 10px;
+      color: #fff;
+      background: #3a9b3a;
+    }
+    .room-controls {
+      display: flex;
+      gap: 4px;
+    }
+    .room-control-btn {
+      width: 22px;
+      height: 22px;
+      border: 2px solid #000;
+      background: #f7f7f7;
+      text-align: center;
+      line-height: 18px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .room-content {
+      background: #c96b1a;
+      padding: 10px;
+    }
+
+    /* Левая колонка действий */
+    .room-left {
+      float: left;
+      width: 160px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .btn {
+      border: 2px solid #000;
+      background: #f7f7f7;
+      padding: 6px 4px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 13px;
+      border-radius: 2px;
+    }
+    .btn-primary {
+      background: #ffdd9a;
+    }
+    .btn-wide {
+      min-height: 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+    .room-temp-label {
+      font-size: 12px;
+    }
+
+    /* Правая часть */
+    .room-right {
+      margin-left: 172px;
+    }
+
+    .room-filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .room-filter-bar input {
+      padding: 4px 6px;
+      border-radius: 3px;
+      border: 1px solid #777;
+      width: 220px;
+      font-size: 13px;
+    }
+    .room-filter-info {
+      font-size: 13px;
+      opacity: 0.9;
+    }
+
+    .group-block {
+      border-top: 2px solid #000;
+      padding-top: 6px;
+      margin-bottom: 14px;
+      background: #f8f8f8;
+      border-radius: 2px;
+    }
+    .group-title {
+      font-size: 16px;
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+    .devices-row {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      border: 2px solid #000;
+      border-bottom: none;
+    }
+    .device-cell {
+      border-right: 2px solid #000;
+      padding: 6px;
+      text-align: center;
+      font-size: 13px;
+      background: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .device-cell:last-child {
+      border-right: none;
+    }
+    .checkbox-row {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      border: 2px solid #000;
+      border-top: none;
+      margin-bottom: 8px;
+    }
+    .checkbox-cell {
+      border-right: 2px solid #000;
+      padding: 6px;
+      text-align: center;
+      background: #fff;
+    }
+    .checkbox-cell:last-child {
+      border-right: none;
+    }
+    .checkbox-cell input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+    }
+
+    .room-footer {
+      margin-top: 6px;
+      font-size: 13px;
+      padding: 4px 4px 2px 4px;
+      background: #f0e2d4;
+      border-radius: 2px;
+    }
+
+    .clearfix::after {
+      content: "";
+      display: block;
+      clear: both;
+    }
+  </style>
+</head>
+<body>
+  <!-- Сайдбар -->
+  <div class="sidebar">
+    <div class="sidebar-title">Rooms</div>
+
+    <div class="nest-card active-room" data-room="WG-0">
+      <div class="nest-header-row">
+        <div class="nest-name">WG-0</div>
+        <div class="nest-chip active">Active</div>
+      </div>
+      <div class="nest-footer-row">
+        <span>Devices: <span class="nest-dev-count">6</span></span>
+        <span>Type: PC</span>
+      </div>
+    </div>
+
+    <div class="nest-card" data-room="WG-1">
+      <div class="nest-header-row">
+        <div class="nest-name">WG-1</div>
+        <div class="nest-chip inactive">Inactive</div>
+      </div>
+      <div class="nest-footer-row">
+        <span>Devices: <span class="nest-dev-count">0</span></span>
+        <span>Type: Mixed</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Верхняя панель -->
+  <div class="topbar">
+    <div class="top-tabs">
+      <div class="top-tab active-tab">Rooms</div>
+      <div class="top-tab">Devices</div>
+      <div class="top-tab">Logs</div>
+      <div class="top-tab">Rules</div>
+      <div class="top-tab">Settings</div>
+    </div>
+
+    <div class="admin-block">
+      <div class="admin-circle"></div>
+      <div class="admin-label">Administrator</div>
+      <div class="logout">Log out</div>
+    </div>
+  </div>
+
+  <!-- Основная зона -->
+  <div class="main">
+    <div class="room-window">
+      <div class="room-titlebar">
+        <div class="room-title-left">
+          <div class="room-title-text" id="roomTitle">WG-0</div>
+          <div class="room-status-chip" id="roomStatus">Active</div>
+        </div>
+        <div class="room-controls">
+          <div class="room-control-btn">–</div>
+          <div class="room-control-btn">□</div>
+          <div class="room-control-btn">×</div>
+        </div>
+      </div>
+
+      <div class="room-content clearfix">
+        <!-- Левая колонка -->
+        <div class="room-left">
+          <div class="btn btn-primary">Add group</div>
+          <div class="btn">Edit group</div>
+          <div class="btn btn-wide">
+            <span>Select / deselect all</span>
+            <button id="toggleAll" style="margin-top:2px;font-size:11px;">Toggle</button>
+          </div>
+          <div class="btn btn-wide">
+            <span class="room-temp-label">Temporary room</span>
+            <label style="font-size:12px;margin-top:2px;">
+              <input type="checkbox" id="temporaryRoom"> Auto-disable
+            </label>
+          </div>
+          <div class="btn btn-primary">Apply changes</div>
+        </div>
+
+        <!-- Правая часть -->
+        <div class="room-right">
+          <!-- Панель фильтра -->
+          <div class="room-filter-bar">
+            <div>
+              <input type="text" id="deviceSearch" placeholder="Filter devices by name...">
+            </div>
+            <div class="room-filter-info" id="selectionInfo">
+              Selected devices: 0 / 16
+            </div>
+          </div>
+
+          <!-- PC-GROUP-1 -->
+          <div class="group-block" data-group="pc">
+            <div class="group-title">PC-GROUP-1</div>
+            <div class="devices-row">
+              <div class="device-cell">PC-1</div>
+              <div class="device-cell">PC-2</div>
+              <div class="device-cell">PC-3</div>
+              <div class="device-cell">PC-4</div>
+              <div class="device-cell">PC-5</div>
+              <div class="device-cell">PC-6</div>
+              <div class="device-cell">PC-7</div>
+              <div class="device-cell">PC-8</div>
+            </div>
+            <div class="checkbox-row">
+              <div class="checkbox-cell"><input type="checkbox"></div>
+              <div class="checkbox-cell"><input type="checkbox" checked></div>
+              <div class="checkbox-cell"><input type="checkbox"></div>
+              <div class="checkbox-cell"><input type="checkbox" checked></div>
+              <div class="checkbox-cell"><input type="checkbox"></div>
+              <div class="checkbox-cell"><input type="checkbox" checked></div>
+              <div class="checkbox-cell"><input type="checkbox"></div>
+              <div class="checkbox-cell"><input type="checkbox"></div>
+            </div>
+          </div>
+
+          <!-- PR-GROUP -->
+          <div class="group-block" data-group="pr">
+            <div class="group-title">PR-GROUP</div>
+            <div class="devices-row">
+              <div class="device-cell">PR-1</div>
+              <div class="device-cell">PR-2</div>
+              <div class="device-cell">PR-3</div>
+              <div class="device-cell">PR-4</div>
+              <div class="device-cell">PR-5</div>
+              <div class="device-cell">PR-6</div>
+              <div class="device-cell">PR-7</div>
+              <div class="device-cell">PR-8</div>
+            </div>
+            <div class="checkbox-row">
+              <div class="checkbox-cell"><input type="checkbox"></div>
+              <div class="checkbox-cell"><input type="checkbox" checked></div>
+              <div class="checkbox-cell"><input type="checkbox"></div>
+              <div class="checkbox-cell"><input type="checkbox"></div>
+              <div class="checkbox-cell"><input type="checkbox" checked></div>
+              <div class="checkbox-cell"><input type="checkbox"></div>
+              <div class="checkbox-cell"><input type="checkbox" checked></div>
+              <div class="checkbox-cell"><input type="checkbox"></div>
+            </div>
+          </div>
+
+          <div class="room-footer">
+            Room “WG-0” controls which devices are connected together right now.
+          </div>
+        </div><!-- room-right -->
+      </div><!-- room-content -->
+    </div><!-- room-window -->
+  </div><!-- main -->
+
+  <!-- Небольшой JS для трёх аддонов -->
+  <script>
+    // 1) Подсветка выбранной комнаты в сайдбаре
+    const roomCards = document.querySelectorAll('.nest-card');
+    const roomTitle = document.getElementById('roomTitle');
+    const roomStatus = document.getElementById('roomStatus');
+
+    roomCards.forEach(card => {
+      card.addEventListener('click', () => {
+        roomCards.forEach(c => c.classList.remove('active-room'));
+        card.classList.add('active-room');
+        const roomName = card.dataset.room;
+        const chip = card.querySelector('.nest-chip');
+        roomTitle.textContent = roomName;
+        roomStatus.textContent = chip.classList.contains('active') ? 'Active' : 'Inactive';
+      });
+    });
+
+    // 2) Счётчик выбранных устройств
+    const selectionInfo = document.getElementById('selectionInfo');
+    const checkboxes = document.querySelectorAll('.checkbox-row input[type="checkbox"]');
+
+    function updateSelectionInfo() {
+      const total = checkboxes.length;
+      let selected = 0;
+      checkboxes.forEach(cb => { if (cb.checked) selected++; });
+      selectionInfo.textContent = `Selected devices: ${selected} / ${total}`;
+    }
+    checkboxes.forEach(cb => cb.addEventListener('change', updateSelectionInfo));
+    updateSelectionInfo();
+
+    // 3) Кнопка Toggle select/deselect all
+    document.getElementById('toggleAll').addEventListener('click', () => {
+      const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+      checkboxes.forEach(cb => cb.checked = !allChecked);
+      updateSelectionInfo();
+    });
+
+    // 4) Фильтр устройств по имени
+    const searchInput = document.getElementById('deviceSearch');
+    const deviceCells = document.querySelectorAll('.devices-row .device-cell');
+
+    searchInput.addEventListener('input', () => {
+      const query = searchInput.value.toLowerCase();
+      deviceCells.forEach((cell, idx) => {
+        const name = cell.textContent.toLowerCase();
+        const cbCell = cell.parentElement.nextElementSibling.children[idx];
+        const match = name.includes(query) || query === '';
+        cell.style.opacity = match ? '1' : '0.25';
+        cbCell.style.opacity = match ? '1' : '0.15';
+      });
+    });
+  </script>
+</body>
+</html>
