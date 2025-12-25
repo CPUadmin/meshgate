@@ -1,0 +1,20 @@
+services:
+  api:
+    build:
+      context: ./Backend
+      dockerfile: Dockerfile
+    ports:
+      - "5810:8000"
+    restart: unless-stopped
+
+  ui:
+    build:
+      context: ./meshgate-ui
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: "http://192.168.99.113:5810"
+    ports:
+      - "8088:80"
+    depends_on:
+      - api
+    restart: unless-stopped

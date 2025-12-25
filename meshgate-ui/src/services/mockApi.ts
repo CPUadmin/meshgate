@@ -1,6 +1,7 @@
-﻿import type { Device, LogEvent, Room } from "../types";
+import type { Device, LogEvent, Room } from "../types";
 
 const LS_KEY = "meshgate_mock_state_v1";
+const API_BASE = (import.meta as any).env?.VITE_API_BASE_URL as string | undefined;
 
 type State = {
   rooms: Room[];
@@ -76,19 +77,72 @@ function pushLog(s: State, level: LogEvent["level"], message: string) {
   s.logs.unshift({ id, ts: nowIso(), level, message });
 }
 
+function genId(prefix: string) {
+  const id = (globalThis.crypto?.randomUUID?.() ?? String(Math.random()).slice(2)).toString();
+  return `${prefix}-${id}`;
+}
+
+async function http<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers || {}),
+    },
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => "");
+    throw new Error(`${res.status} ${res.statusText} ${txt}`);
+  }
+  // 204 etc.
+  if (res.status === 204) return undefined as unknown as T;
+  return (await res.json()) as T;
+}
+
+/** ROOMS **/
 export async function apiGetRooms(): Promise<Room[]> {
+  if (API_BASE) return http<Room[]>("/api/rooms");
   return loadState().rooms;
 }
 
-export async function apiGetDevices(): Promise<Device[]> {
-  return loadState().devices;
+export async function apiCreateRoom(name: string): Promise<Room> {
+  if (API_BASE) return http<Room>("/api/rooms", { method: "POST", body: JSON.stringify({ name }) });
+
+  const s = loadState();
+  const r: Room = { id: genId("wg"), name, status: "inactive", temporary: false, memberDeviceIds: [] };
+  s.rooms.push(r);
+  pushLog(s, "info", `Room created: ${name}`);
+  saveState(s);
+  return r;
 }
 
-export async function apiGetLogs(): Promise<LogEvent[]> {
-  return loadState().logs;
+export async function apiRenameRoom(roomId: string, name: string): Promise<Room> {
+  if (API_BASE) return http<Room>(`/api/rooms/${encodeURIComponent(roomId)}/rename`, { method: "PATCH", body: JSON.stringify({ name }) });
+
+  const s = loadState();
+  const room = s.rooms.find(r => r.id === roomId);
+  if (!room) throw new Error("Room not found");
+  room.name = name;
+  pushLog(s, "info", `Room renamed: ${roomId} -> ${name}`);
+  saveState(s);
+  return room;
+}
+
+export async function apiDeleteRoom(roomId: string): Promise<void> {
+  if (API_BASE) {
+    await http<{ ok: boolean }>(`/api/rooms/${encodeURIComponent(roomId)}`, { method: "DELETE" });
+    return;
+  }
+
+  const s = loadState();
+  s.rooms = s.rooms.filter(r => r.id !== roomId);
+  pushLog(s, "warn", `Room deleted: ${roomId}`);
+  saveState(s);
 }
 
 export async function apiUpdateRoomMembers(roomId: string, memberDeviceIds: string[]): Promise<Room> {
+  if (API_BASE) return http<Room>(`/api/rooms/${encodeURIComponent(roomId)}/members`, { method: "PATCH", body: JSON.stringify({ memberDeviceIds }) });
+
   const s = loadState();
   const room = s.rooms.find(r => r.id === roomId);
   if (!room) throw new Error("Room not found");
@@ -102,6 +156,8 @@ export async function apiUpdateRoomMembers(roomId: string, memberDeviceIds: stri
 }
 
 export async function apiSetRoomTemporary(roomId: string, temporary: boolean): Promise<Room> {
+  if (API_BASE) return http<Room>(`/api/rooms/${encodeURIComponent(roomId)}/temporary`, { method: "PATCH", body: JSON.stringify({ temporary }) });
+
   const s = loadState();
   const room = s.rooms.find(r => r.id === roomId);
   if (!room) throw new Error("Room not found");
@@ -112,82 +168,55 @@ export async function apiSetRoomTemporary(roomId: string, temporary: boolean): P
   return room;
 }
 
-export async function apiResetMock(): Promise<void> {
-  saveState(seed());
-}
-function genId(prefix: string) {
-  const id = (globalThis.crypto?.randomUUID?.() ?? String(Math.random()).slice(2)).toString();
-  return `${prefix}-${id}`;
-}
-
-export async function apiCreateRoom(name: string): Promise<Room> {
-  const s = loadState();
-  const room: Room = {
-    id: genId("wg"),
-    name,
-    status: "inactive",
-    temporary: false,
-    memberDeviceIds: [],
-  };
-  s.rooms.push(room);
-  pushLog(s, "info", `Room created: ${room.name}.`);
-  saveState(s);
-  return room;
-}
-
-export async function apiRenameRoom(roomId: string, newName: string): Promise<Room> {
-  const s = loadState();
-  const room = s.rooms.find(r => r.id === roomId);
-  if (!room) throw new Error("Room not found");
-  const old = room.name;
-  room.name = newName;
-  pushLog(s, "info", `Room renamed: ${old} -> ${newName}.`);
-  saveState(s);
-  return room;
-}
-
-export async function apiDeleteRoom(roomId: string): Promise<void> {
-  const s = loadState();
-  const room = s.rooms.find(r => r.id === roomId);
-  if (!room) throw new Error("Room not found");
-
-  s.rooms = s.rooms.filter(r => r.id !== roomId);
-  pushLog(s, "warn", `Room deleted: ${room.name}.`);
-  saveState(s);
+/** DEVICES **/
+export async function apiGetDevices(): Promise<Device[]> {
+  if (API_BASE) return http<Device[]>("/api/devices");
+  return loadState().devices;
 }
 
 export async function apiCreateDevice(d: Omit<Device, "id">): Promise<Device> {
+  if (API_BASE) return http<Device>("/api/devices", { method: "POST", body: JSON.stringify(d) });
+
   const s = loadState();
-  const device: Device = { ...d, id: genId("dev") };
-  s.devices.push(device);
-  pushLog(s, "info", `Device created: ${device.name}.`);
+  const created: Device = { id: genId("dev"), ...d };
+  s.devices.push(created);
+  pushLog(s, "info", `Device created: ${created.name}`);
   saveState(s);
-  return device;
+  return created;
 }
 
-export async function apiUpdateDevice(deviceId: string, patch: Partial<Omit<Device, "id">>): Promise<Device> {
-  const s = loadState();
-  const dev = s.devices.find(x => x.id === deviceId);
-  if (!dev) throw new Error("Device not found");
+export async function apiUpdateDevice(id: string, patch: Partial<Omit<Device, "id">>): Promise<Device> {
+  if (API_BASE) return http<Device>(`/api/devices/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) });
 
-  Object.assign(dev, patch);
-  pushLog(s, "info", `Device updated: ${dev.name}.`);
+  const s = loadState();
+  const d = s.devices.find(x => x.id === id);
+  if (!d) throw new Error("Device not found");
+  Object.assign(d, patch);
+  pushLog(s, "info", `Device updated: ${d.name}`);
   saveState(s);
-  return dev;
+  return d;
 }
 
-export async function apiDeleteDevice(deviceId: string): Promise<void> {
+export async function apiDeleteDevice(id: string): Promise<void> {
+  if (API_BASE) {
+    await http<{ ok: boolean }>(`/api/devices/${encodeURIComponent(id)}`, { method: "DELETE" });
+    return;
+  }
+
   const s = loadState();
-  const dev = s.devices.find(x => x.id === deviceId);
-  if (!dev) throw new Error("Device not found");
-
-  // удалить устройство из всех комнат
-  s.rooms.forEach(r => {
-    r.memberDeviceIds = r.memberDeviceIds.filter(id => id !== deviceId);
-    r.status = r.memberDeviceIds.length > 0 ? "active" : "inactive";
-  });
-
-  s.devices = s.devices.filter(d => d.id !== deviceId);
-  pushLog(s, "warn", `Device deleted: ${dev.name}.`);
+  s.devices = s.devices.filter(x => x.id !== id);
+  // also remove from rooms
+  for (const r of s.rooms) r.memberDeviceIds = r.memberDeviceIds.filter(mid => mid !== id);
+  pushLog(s, "warn", `Device deleted: ${id}`);
   saveState(s);
+}
+
+/** LOGS **/
+export async function apiGetLogs(): Promise<LogEvent[]> {
+  // пока логи только моковые
+  return loadState().logs;
+}
+
+export async function apiResetMock(): Promise<void> {
+  saveState(seed());
 }
